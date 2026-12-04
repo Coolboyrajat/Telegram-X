@@ -730,6 +730,12 @@ public class MediaViewController extends ViewController<MediaViewController.Args
           public void onWantsOpenTextFormattingKeyboard () {
             openEmojiKeyboard();
           }
+
+          @Override
+          public boolean allowTranslation () {
+            return !ChatId.isSecret(getOutputChatId()) &&
+              !ChatId.isSecret(getArgumentsStrict().receiverChatId);
+          }
         });
 
         emojiLayout = keyboardFrameLayout.contentView.emojiLayout;
@@ -1539,6 +1545,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
 
   @Override
   public void onMediaChanged (int index, int estimatedTotalSize, MediaItem currentItem, boolean itemCountChanged) {
+    context().checkDisallowScreenshots();
     switch (mode) {
       case MODE_GALLERY: {
         checkView.setChecked(selectDelegate != null && selectDelegate.isMediaItemSelected(index, currentItem));
@@ -1742,7 +1749,9 @@ public class MediaViewController extends ViewController<MediaViewController.Args
 
   @Override
   public boolean shouldDisallowScreenshots () {
-    return mode == MODE_SECRET || !stack.getCurrent().canBeSaved() || super.shouldDisallowScreenshots();
+    MediaItem item = stack.getCurrent();
+    return mode == MODE_SECRET || !item.canBeSaved() || ChatId.isSecret(item.getSourceChatId()) ||
+      super.shouldDisallowScreenshots();
   }
 
   @Override
@@ -2362,6 +2371,10 @@ public class MediaViewController extends ViewController<MediaViewController.Args
   }
 
   private void addItems (long chatId, TdApi.MessageTopic topicId, long fromMessageId, int loadCount, TdApi.FoundChatMessages messages) {
+    if (inForceEditMode()) {
+      isLoading = false;
+      return;
+    }
     long messagesChatId = TD.getChatId(messages.messages);
     if (messagesChatId == 0) {
       messagesChatId = chatId;
@@ -4181,7 +4194,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     if (index == -1) {
       return false;
     }
-    if (mediaView == null || mediaView.isMovingItem()) {
+    if (mediaView == null || mediaView.isMovingItem() || inForceEditMode()) {
       return false;
     }
     /*TODO?
@@ -4653,12 +4666,12 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     }
 
     public void deleteItem (int indexInStack, MediaItem item) {
+      if (this.indexInStack > indexInStack) {
+        this.indexInStack--;
+      }
       int index = indexOf(item);
       if (index != -1) {
         items.remove(index);
-        if (this.indexInStack > indexInStack) {
-          this.indexInStack--;
-        }
         adapter.notifyItemRemoved(index);
         adapter.controller.thumbsRecyclerView.invalidateItemDecorations();
       }

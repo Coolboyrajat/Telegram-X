@@ -2745,6 +2745,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
           obtainSilentMode()
         );
         tdlib.sendMessage(chat.id, topicId, null, sendOptions, new TdApi.InputMessageGame(start.getUserId(), start.getArgument()));
+        return;
       } else if (start.useDeepLinking()) {
         if (!ChatId.isUserChat(chat.id) || start.ignoreExplicitUserInteraction()) {
           tdlib.sendBotStartMessage(start.getUserId(), chat.id, start.getArgument());
@@ -5895,7 +5896,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       } else if (id == R.id.btn_pauseFile) {
         TdApi.File file = TD.getFile(selectedMessage);
         if (file != null && file.local.isDownloadingActive && !tdlib.context().player().isPlayingFileId(file.id)) {
-          tdlib.files().cancelDownloadOrUploadFile(file.id, false, true);
+          tdlib.files().cancelDownloadOrUploadFile(file, false, true);
         }
         return true;
       } else if (id == R.id.btn_viewStatistics) {
@@ -7853,7 +7854,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         switch (status.getStatusCode()) {
           case LocationSettingsStatusCodes.RESOLUTION_REQUIRED: {
             try {
-              status.startResolutionForResult(context(), Intents.ACTIVITY_RESULT_RESOLUTION);
+              status.startResolutionForResult(context(), Intents.ACTIVITY_RESULT_RESOLUTION_BOT);
             } catch (Throwable t) {
               getCustomCurrentLocation(destroyKeyboard, true, false);
             }
@@ -8987,6 +8988,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
           @Override
           public void onWantsOpenTextFormattingKeyboard () {
             openEmojiKeyboard();
+          }
+
+          @Override
+          public boolean allowTranslation () {
+            return !isSecretChat();
           }
         });
 
@@ -10479,7 +10485,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return;
     }
     switch (requestCode) {
-      case Intents.ACTIVITY_RESULT_RESOLUTION: {
+      case Intents.ACTIVITY_RESULT_RESOLUTION_BOT: {
         getCurrentLocation(currentShareLocationDestroyKeyboard, googleClient);
         break;
       }
@@ -11500,11 +11506,15 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (ChatId.toBasicGroupId(getChatId()) == basicGroup.id) {
         if (migratedToSupergroup) {
           long newChatId = ChatId.fromSupergroupId(basicGroup.upgradedToSupergroupId);
-          tdlib.chat(newChatId, ignored -> tdlib.uiExecute(() -> {
-            if (manager != null) {
-              manager.destroy(this);
+          tdlib.chat(newChatId, newChat -> tdlib.uiExecute(() -> {
+            if (newChat != null) {
+              if (manager != null) {
+                manager.destroy(this);
+              }
+              setArguments(new Arguments(tdlib, openedFromChatList, newChat, null, null, null));
+            } else if (ChatId.toBasicGroupId(getChatId()) == basicGroup.id) {
+              updateBottomBar(true);
             }
-            setArguments(new Arguments(tdlib, openedFromChatList, tdlib.chatStrict(newChatId), null, null, null));
           }));
         } else {
           updateBottomBar(true);
