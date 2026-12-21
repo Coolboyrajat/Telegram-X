@@ -60,6 +60,11 @@ set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 if (${IS_ARM_FAMILY})
   enable_language(ASM)
 else()
+  if (NOT TGX_NASM)
+    message(FATAL_ERROR "TGX_NASM is not set")
+  endif()
+  # The NDK's toolchain file sets its yasm, which -DCMAKE_ASM_NASM_COMPILER doesn't override
+  set(CMAKE_ASM_NASM_COMPILER "${TGX_NASM}")
   enable_language(ASM_NASM)
 endif()
 set(ORIGINAL_CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS}")
@@ -216,6 +221,7 @@ set(NATIVE_SOURCES
   utils.cpp
   image.c
   gif.cpp
+  encoders.cpp
   views.c
   bridge.cpp
   syntax.cpp
@@ -298,6 +304,7 @@ endforeach()
 target_link_libraries(${NATIVE_LIB}
   jnigraphics
   log
+  z
   GLESv2
   EGL
   android
@@ -308,7 +315,7 @@ target_link_libraries(${NATIVE_LIB}
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,--wrap=vp9_alloc_context_buffers"
   "-Wl,--wrap=av_image_check_size" "-Wl,--wrap=avcodec_default_get_buffer2"
   "-Wl,--wrap=avcodec_open2" "-Wl,--wrap=avcodec_send_packet" "-Wl,--wrap=avcodec_receive_frame"
-  "-Wl,--wrap=avcodec_flush_buffers" "-Wl,--wrap=av_encryption_init_info_get_side_data")
+  "-Wl,--wrap=avcodec_flush_buffers")
 
 target_link_options(${NATIVE_LIB} PRIVATE
   "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Wl,--gc-sections,--icf=safe>"

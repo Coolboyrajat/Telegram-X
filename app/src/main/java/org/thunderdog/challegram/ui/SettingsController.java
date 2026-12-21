@@ -606,6 +606,11 @@ public class SettingsController extends ViewController<Void> implements
             case TdApi.SuggestedActionSetLoginEmailAddress.CONSTRUCTOR:
               view.setText(obtainWrapper(Lang.getString(R.string.ReminderSetLoginEmailText), action.getConstructor()));
               break;
+            case TdApi.SuggestedActionAddLoginPasskey.CONSTRUCTOR: {
+              String text = Lang.getString(R.string.ReminderAddPasskeyText);
+              view.setText(obtainWrapper(text, action.getConstructor()));
+              break;
+            }
             default:
               Td.assertSuggestedAction_17e8d183();
               throw Td.unsupported(action);
@@ -963,6 +968,14 @@ public class SettingsController extends ViewController<Void> implements
       case TdApi.SuggestedActionSetLoginEmailAddress.CONSTRUCTOR:
         item = new ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suggestion, R.drawable.baseline_alternate_email_24, R.string.ReminderSetLoginEmail);
         break;
+      case TdApi.SuggestedActionAddLoginPasskey.CONSTRUCTOR:
+        item = new ListItem(
+          ListItem.TYPE_INFO_MULTILINE,
+          R.id.btn_suggestion,
+          R.drawable.baseline_vpn_key_24,
+          R.string.ReminderAddPasskey
+        );
+        break;
       default:
         Td.assertSuggestedAction_17e8d183();
         throw Td.unsupported(action);
@@ -1281,9 +1294,27 @@ public class SettingsController extends ViewController<Void> implements
         b.item(new OptionItem(R.id.btn_openssl, Lang.getCharSequence(R.string.format_commit, "OpenSSL " + BuildConfig.OPENSSL_VERSION_FULL, BuildConfig.OPENSSL_COMMIT), OptionColor.NORMAL, R.drawable.baseline_lock_24));
         b.item(new OptionItem(R.id.btn_tgcalls, Lang.getCharSequence(R.string.format_commit, "tgcalls", BuildConfig.TGCALLS_COMMIT), OptionColor.NORMAL, R.drawable.baseline_phone_in_talk_24));
         b.item(new OptionItem(R.id.btn_webrtc, Lang.getCharSequence(R.string.format_commit, "WebRTC", BuildConfig.WEBRTC_COMMIT), OptionColor.NORMAL, R.drawable.baseline_webrtc_24));
-        b.item(new OptionItem(R.id.btn_ffmpeg, Lang.getCharSequence(R.string.format_commit, "FFmpeg", BuildConfig.FFMPEG_COMMIT), OptionColor.NORMAL, R.drawable.baseline_ffmpeg_24));
+        b.item(new OptionItem(
+          R.id.btn_ffmpeg,
+          Lang.getCharSequence(
+            R.string.format_commit,
+            "FFmpeg " + BuildConfig.FFMPEG_VERSION,
+            BuildConfig.FFMPEG_COMMIT
+          ),
+          OptionColor.NORMAL,
+          R.drawable.baseline_ffmpeg_24
+        ));
         if (BuildConfig.WEBP_ENABLED && N.hasBuiltInWebpSupport()) {
-          b.item(new OptionItem(R.id.btn_webp, Lang.getCharSequence(R.string.format_commit, "WebP", BuildConfig.WEBP_COMMIT), OptionColor.NORMAL, R.drawable.dotvhs_baseline_webp_24));
+          b.item(new OptionItem(
+            R.id.btn_webp,
+            Lang.getCharSequence(
+              R.string.format_commit,
+              "WebP " + BuildConfig.WEBP_VERSION,
+              BuildConfig.WEBP_COMMIT
+            ),
+            OptionColor.NORMAL,
+            R.drawable.dotvhs_baseline_webp_24
+          ));
         }
         int i = 0;
         for (PullRequest pullRequest : appBuildInfo.getPullRequests()) {
@@ -1403,6 +1434,21 @@ public class SettingsController extends ViewController<Void> implements
         tdlib.ui().editLoginEmail(this);
         return;
       }
+      case TdApi.SuggestedActionAddLoginPasskey.CONSTRUCTOR: {
+        info = Lang.getString(R.string.ReminderAddPasskeyDescription);
+
+        ids.append(R.id.btn_addPasskey);
+        titles.append(R.string.PasskeyAdd);
+        colors.append(OptionColor.BLUE);
+        icons.append(R.drawable.baseline_vpn_key_24);
+
+        ids.append(R.id.btn_cancel);
+        titles.append(R.string.ReminderAddPasskeyHide);
+        colors.append(OptionColor.NORMAL);
+        icons.append(R.drawable.baseline_cancel_24);
+
+        break;
+      }
       default: {
         Td.assertSuggestedAction_17e8d183();
         throw Td.unsupported(suggestedAction);
@@ -1426,6 +1472,10 @@ public class SettingsController extends ViewController<Void> implements
             UI.showError(result);
           }
         });
+      } else if (id == R.id.btn_addPasskey) {
+        SettingsPasskeysController controller = new SettingsPasskeysController(context, tdlib);
+        controller.setArguments(new SettingsPasskeysController.Args(true, null, null));
+        navigateTo(controller);
       } else if (id == R.id.btn_info) {
         tdlib.ui().openUrl(this, Lang.getStringSecure(R.string.url_faqPhoneNumber), new TdlibUi.UrlOpenParameters().forceInstantView());
       } else if (id == R.id.btn_cancel) {

@@ -1220,6 +1220,11 @@ public class TD {
     return !StringUtils.isEmpty(languagePackId) && languagePackId.matches("[A-Za-z0-9-]{1,64}");
   }
 
+  public static boolean isUrlRemoteId (String remoteId) {
+    // A URL by FileManager::from_persistent_id of td/telegram/files/FileManager.cpp
+    return !StringUtils.isEmpty(remoteId) && remoteId.indexOf('.') != -1;
+  }
+
   public static boolean isMutedForever (int muteForSeconds) {
     return TimeUnit.SECONDS.toDays(muteForSeconds) / 365 > 0;
   }
@@ -2661,6 +2666,8 @@ public class TD {
       case "PHONE_NUMBER_INVALID": res = R.string.login_InvalidPhone; break;
       case "PHONE_CODE_INVALID": case "EMAIL_CODE_INVALID": res = R.string.InvalidCode; break;
       case "FRESH_RESET_AUTHORISATION_FORBIDDEN": res = R.string.TerminateSessionFreshError; break;
+      case "PASSKEY_ORIGIN_MISMATCH": res = R.string.error_PASSKEY_ORIGIN_MISMATCH; break;
+      case "PASSKEY_CREDENTIAL_NOT_FOUND": res = R.string.error_PASSKEY_CREDENTIAL_NOT_FOUND; break;
       case "PHONE_NUMBER_OCCUPIED": res = R.string.PhoneNumberInUse; break;
       case "PHONE_NUMBER_BANNED": res = R.string.login_PHONE_NUMBER_BANNED; break;
       case ERROR_USER_PRIVACY: res = R.string.UserPrivacyRestricted; break;
@@ -4679,13 +4686,7 @@ public class TD {
 
     final DownloadManager downloadManager = (DownloadManager) AppContext.get().getSystemService(Context.DOWNLOAD_SERVICE);
     String name = destFile.getName();
-    String mimeType = file.mimeType;
-    if (StringUtils.isEmpty(mimeType)) {
-      String extension = U.getExtension(name);
-      if (!StringUtils.isEmpty(extension)) {
-        mimeType = TGMimeType.mimeTypeForExtension(extension);
-      }
-    }
+    String mimeType = U.resolveFileMimeType(destFile.getPath(), file.mimeType);
     if (StringUtils.isEmpty(name)) {
       if (StringUtils.isEmpty(mimeType)) {
         name = "file";
@@ -4695,7 +4696,8 @@ public class TD {
     }
     if (downloadManager != null) {
       final String nameFinal = name;
-      final String mimeTypeFinal = mimeType;
+      final String mimeTypeFinal =
+        StringUtils.isEmpty(mimeType) ? "application/octet-stream" : mimeType;
       try {
         downloadManager.addCompletedDownload(nameFinal, nameFinal, true, mimeTypeFinal, destFile.getAbsolutePath(), destFile.length(), true);
       } catch (Throwable t) {

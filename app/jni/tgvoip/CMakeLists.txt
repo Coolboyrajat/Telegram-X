@@ -6,6 +6,8 @@ message(STATUS "Building ${PROJECT_NAME} platform: ${ANDROID_PLATFORM} abi: ${AN
 set(TGCALLS_DEPS_DIR "${PROJECT_SOURCE_DIR}/third_party")
 set(STUB_DIR "${PROJECT_SOURCE_DIR}/stub")
 
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
+
 # srtp
 include("${PROJECT_SOURCE_DIR}/BuildLibSRTP.cmake")
 # openh264
@@ -36,6 +38,7 @@ set(TGCALLS_LIB "tgcallsjni")
 
 add_library(${TGCALLS_LIB} SHARED
   tgvoip.cpp
+  vp9_encoder.cpp
 
   "${WEBRTC_DIR}/sdk/android/native_api/audio_device_module/audio_device_android.cc"
   "${WEBRTC_DIR}/sdk/android/native_api/base/init.cc"
@@ -187,10 +190,13 @@ endif()
 target_link_libraries(${TGCALLS_LIB}
   jni-utils
   tgcalls
+  vpx
+  yuv
 )
 
 target_link_libraries(${TGCALLS_LIB}
   log
+  jnigraphics
   GLESv2
   EGL
   android

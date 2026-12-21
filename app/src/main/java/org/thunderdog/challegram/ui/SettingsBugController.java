@@ -437,6 +437,27 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
     }
   }
 
+  private static String toTokenType (@Nullable TdApi.DeviceToken deviceToken) {
+    if (deviceToken == null) {
+      return "null";
+    }
+    switch (deviceToken.getConstructor()) {
+      case TdApi.DeviceTokenFirebaseCloudMessaging.CONSTRUCTOR: {
+        // A legacy token is "<instance id>:APA91b...", a Firebase Installation ID has no colon
+        String token = ((TdApi.DeviceTokenFirebaseCloudMessaging) deviceToken).token;
+        return token.indexOf(':') != -1 ? "Legacy FCM token" : "Firebase Installation ID";
+      }
+      case TdApi.DeviceTokenHuaweiPush.CONSTRUCTOR:
+        return "Huawei Push Kit token";
+      case TdApi.DeviceTokenSimplePush.CONSTRUCTOR:
+        return "Simple Push endpoint";
+      default: {
+        Td.assertDeviceToken_de4a4f61();
+        throw Td.unsupported(deviceToken);
+      }
+    }
+  }
+
   @Override
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
     checkLogSize(false);
@@ -522,6 +543,12 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
               view.setData("Unknown");
               break;
           }
+        } else if (itemId == R.id.btn_secret_pushTokenType) {
+          if (tdlib.context().getTokenState() == TdlibManager.TokenState.OK) {
+            view.setData(toTokenType(tdlib.context().getToken()));
+          } else {
+            view.setData("Unknown");
+          }
         } else if (itemId == R.id.btn_secret_pushConfig) {
           String configuration = DeviceTokenRetrieverInstance.get().getConfiguration();
           view.setData(!StringUtils.isEmpty(configuration) ? configuration : "Unavailable");
@@ -552,6 +579,9 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
           }
         } else if (itemId == R.id.btn_secret_dontReadMessages) {
           view.getToggler().setRadioEnabled(Settings.instance().dontReadMessages(), isUpdate);
+        } else if (itemId == R.id.btn_secret_resetLogoutTokens) {
+          int count = Settings.instance().getAuthenticationTokensList().size();
+          view.setData(count == 1 ? "1 token" : count + " tokens");
         } else if (itemId == R.id.btn_log_files) {
           final boolean isEnabled = !Log.isCapturing() && filesLoaded && !isDeleting && logFiles != null && !logFiles.isEmpty();
           if (isUpdate) {
@@ -725,6 +755,14 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
         }
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_secret_pushToken, 0, "Token", false));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+        items.add(new ListItem(
+          ListItem.TYPE_VALUED_SETTING_COMPACT,
+          R.id.btn_secret_pushTokenType,
+          0,
+          "Type",
+          false
+        ));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_secret_pushStats, 0, "Packages received", false));
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_secret_pushDate, 0, "Last received on", false));
@@ -816,6 +854,14 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
               items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
               items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_sendAllChangeLogs, 0, "Send all change logs", false));
             }
+            items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+            items.add(new ListItem(
+              ListItem.TYPE_VALUED_SETTING_COMPACT,
+              R.id.btn_secret_resetLogoutTokens,
+              0,
+              "Reset logout tokens",
+              false
+            ));
           }
 
           if (testerLevel >= Tdlib.TesterLevel.CREATOR) {
@@ -1052,6 +1098,7 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
   public void onTokenStateChanged (int newState, @Nullable String error, @Nullable Throwable fullError) {
     runOnUiThreadOptional(() -> {
       adapter.updateValuedSettingById(R.id.btn_secret_pushToken);
+      adapter.updateValuedSettingById(R.id.btn_secret_pushTokenType);
     });
   }
 
@@ -1466,6 +1513,13 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
       Settings.instance().removeScrollPositions(tdlib.accountId(), null);
     } else if (viewId == R.id.btn_secret_sendAllChangeLogs) {
       tdlib.checkChangeLogs(false, true);
+    } else if (viewId == R.id.btn_secret_resetLogoutTokens) {
+      showConfirm(
+        "Reset logout tokens?", "Reset", R.drawable.baseline_delete_24, OptionColor.RED, () -> {
+          Settings.instance().resetAuthenticationTokens();
+          adapter.updateValuedSettingById(R.id.btn_secret_resetLogoutTokens);
+        }
+      );
     } else if (viewId == R.id.btn_secret_readAllChats) {
       showConfirm(Lang.getString(R.string.ReadAllChatsInfo), null, () ->
         tdlib.readAllChats(ChatPosition.CHAT_LIST_MAIN, readCount ->

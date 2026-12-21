@@ -283,7 +283,8 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     BackHeaderButton backButton = navigation.getHeaderView().getBackButton();
     if (problemType != Tdlib.ResolvableProblem.NONE) {
       @ColorId int colorId;
-      if (problemType == Tdlib.ResolvableProblem.SET_BIRTHDATE) {
+      if (problemType == Tdlib.ResolvableProblem.SET_BIRTHDATE ||
+        problemType == Tdlib.ResolvableProblem.ADD_LOGIN_PASSKEY) {
         colorId = ColorId.headerBadge;
       } else {
         colorId = ColorId.headerBadgeFailed;
@@ -603,7 +604,8 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       case TdApi.AuthorizationStateWaitCode.CONSTRUCTOR: {
         TdApi.AuthorizationStateWaitCode state = (TdApi.AuthorizationStateWaitCode) authState;
         PasswordController c = new PasswordController(this, tdlib);
-        c.setArguments(new PasswordController.Args(PasswordController.MODE_CODE, state, tdlib.authPhoneNumberFormatted()));
+        String phone = Strings.formatPhone(state.codeInfo.phoneNumber);
+        c.setArguments(new PasswordController.Args(PasswordController.MODE_CODE, state, phone));
         return c;
       }
       case TdApi.AuthorizationStateWaitEmailAddress.CONSTRUCTOR: {
@@ -952,7 +954,9 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         consumer = account -> {
           ViewController<?> context = navigation.getCurrentStackItem();
           if (context != null) {
-            account.tdlib().awaitInitialization(() -> account.tdlib().ui().openTelegramUrl(new TdlibContext(MainActivity.this, tdlib), url, null, null));
+            account.tdlib().awaitInitialization(() -> account.tdlib().ui().openTelegramUrl(
+              new TdlibContext(MainActivity.this, account.tdlib()), url, null, null
+            ));
           }
         };
         text = Lang.getString(R.string.OpenLinkAs);
